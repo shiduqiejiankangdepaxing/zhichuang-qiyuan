@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="把宿舍楼里可以晚开一会儿的空调拢起来，能顶掉多大一座调峰机组？改楼栋数、台数、可调比例，实时算出可削峰容量、单次电量与全年补偿收益，并扫出边际收益衰减的位置。">
+<title>一栋宿舍楼能当虚拟电厂吗 · 需求响应测算</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23FAF7F1'/%3E%3Cpath d='M8 24V14l4-3 4 3v10' fill='none' stroke='%231F3A5F' stroke-width='1.6'/%3E%3Cpath d='M18 24V10l4-2 4 2v14' fill='none' stroke='%23B23A1E' stroke-width='1.6'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#FAF7F1; --ink:#17150F; --ink2:#3A352C; --rule:#DED6C6; --rule2:#EBE4D6;
+  --dim:#7C7466; --dim2:#A09889; --verm:#B23A1E; --indigo:#1F3A5F; --moss:#4A6248;
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC",SimSun,serif;
+  --sans:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  --mono:ui-monospace,Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.7;padding:0 0 70px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.wrap{max-width:920px;margin:0 auto;padding:0 26px;position:relative;z-index:1}
+.skip{position:absolute;left:-9999px;top:0;z-index:200;background:var(--verm);color:#fff;
+  padding:10px 18px;font:12px/1 var(--mono);text-decoration:none}
+.skip:focus{left:12px;top:12px}
+
+/* ─── 报头 ─── */
+header{border-bottom:2px solid var(--ink);padding:44px 0 16px;margin-bottom:8px}
+.mast{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.kicker{font:11px/1 var(--mono);letter-spacing:.3em;color:var(--verm);margin-bottom:14px}
+h1{font-family:var(--serif);font-size:clamp(24px,3.6vw,38px);font-weight:700;letter-spacing:.03em;line-height:1.28}
+.slug{font:11px/1.8 var(--mono);color:var(--dim);text-align:right;letter-spacing:.06em}
+.stand{font-family:var(--serif);font-size:15px;color:var(--ink2);line-height:1.95;margin-top:18px;max-width:58ch}
+
+section{padding:34px 0 0;scroll-margin-top:20px}
+.sec-h{display:flex;align-items:baseline;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--rule);margin-bottom:22px;flex-wrap:wrap}
+.sec-h .no{font:11px/1 var(--mono);color:var(--verm);letter-spacing:.16em}
+.sec-h h2{font-family:var(--serif);font-size:16px;font-weight:600;letter-spacing:.06em}
+.sec-h .aside{margin-left:auto;font:11px/1 var(--mono);color:var(--dim2)}
+
+/* ─── 参数 ─── */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
+@media(max-width:680px){.cols{grid-template-columns:1fr;gap:0}}
+.glabel{font:10.5px/1 var(--mono);letter-spacing:.18em;color:var(--dim2);margin:2px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--rule)}
+.row{display:flex;align-items:baseline;gap:10px;padding:9px 0 0;position:relative}
+.row label{flex:1;font-size:13.5px;color:var(--ink2);cursor:pointer}
+.row input[type=number]{width:84px;background:transparent;border:none;border-bottom:1px solid transparent;color:var(--ink);
+  font:15px/1.4 var(--mono);text-align:right;outline:none;padding:2px 0;-moz-appearance:textfield}
+.row input[type=number]::-webkit-outer-spin-button,
+.row input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.row input[type=number]:focus{border-bottom-color:var(--verm);color:var(--verm)}
+.row .u{width:62px;font:11px/1 var(--mono);color:var(--dim2)}
+.row::after{content:"";position:absolute;left:0;top:0;height:1px;width:0;background:transparent}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;display:block;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--rule)}
+input[type=range]::-moz-range-track{height:1px;background:var(--rule)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:9px;border-radius:50%;
+  background:var(--verm);margin-top:-4px;transition:transform .15s}
+input[type=range]::-moz-range-thumb{width:9px;height:9px;border:none;border-radius:50%;background:var(--verm)}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.4)}
+
+/* ─── 指标 ─── */
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+@media(max-width:680px){.kpis{grid-template-columns:1fr}}
+.kpi{padding:22px 18px 18px 0}
+.kpi+.kpi{border-left:1px solid var(--rule);padding-left:18px}
+@media(max-width:680px){.kpi+.kpi{border-left:none;border-top:1px solid var(--rule);padding-left:0}}
+.kpi .k{font:10.5px/1 var(--mono);letter-spacing:.16em;color:var(--dim2);margin-bottom:12px}
+.kpi .v{font-family:var(--serif);font-size:clamp(24px,3.4vw,34px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi .v i{font-style:normal;font:11px/1 var(--mono);color:var(--dim2);margin-left:4px}
+.kpi .s{font:11px/1.5 var(--mono);color:var(--dim2);margin-top:8px}
+
+/* ─── 判决 ─── */
+.judge{margin-top:24px;border:1px solid var(--ink);padding:18px 22px;display:flex;gap:16px;align-items:flex-start}
+.stamp{flex:0 0 auto;font-family:var(--serif);font-size:20px;font-weight:700;color:var(--verm);
+  border:2px solid var(--verm);padding:5px 12px;transform:rotate(-2.5deg);letter-spacing:.08em;white-space:nowrap}
+.why{font-size:14px;line-height:1.95;color:var(--ink2)}
+.why b{color:var(--ink)} .why .u{color:var(--verm)}
+@media(max-width:560px){.judge{flex-direction:column;gap:12px}}
+
+/* ─── 图 ─── */
+.chartbox{border:1px solid var(--rule);padding:16px 16px 8px;background:#fff;position:relative}
+.legend{display:flex;gap:18px;font:11px/1 var(--mono);color:var(--dim);margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.legend i{display:inline-block;width:16px;height:8px;vertical-align:middle;margin-right:6px}
+svg{display:block;width:100%;height:auto}
+.axis{font:9.5px/1 var(--mono);fill:var(--dim2)}
+.tipline{stroke:var(--verm);stroke-opacity:.35;stroke-width:1;stroke-dasharray:3 3;opacity:0}
+.tipline.on{opacity:1}
+.tip{position:absolute;z-index:5;pointer-events:none;opacity:0;transform:translate(-50%,-4px);
+  background:#fff;border:1px solid var(--ink);padding:7px 10px;font:10.5px/1.6 var(--mono);color:var(--ink);
+  transition:opacity .12s;white-space:nowrap}
+.tip.on{opacity:1}
+
+/* ─── 聚合示意 ─── */
+.vpp{border:1px solid var(--rule);background:#fff;padding:16px 16px 10px}
+.vpp-cap{font:10.5px/1.8 var(--mono);color:var(--dim2);margin-top:8px;letter-spacing:.02em}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:18px;border-top:1px solid var(--rule)}
+@media(max-width:680px){.steps{grid-template-columns:1fr}}
+.step{padding:16px 16px 4px 0}
+.step+.step{border-left:1px solid var(--rule2);padding-left:16px}
+@media(max-width:680px){.step+.step{border-left:none;border-top:1px solid var(--rule2);padding-left:0}}
+.step .n{font:10px/1 var(--mono);color:var(--verm);letter-spacing:.2em;margin-bottom:8px}
+.step h3{font-family:var(--serif);font-size:14px;font-weight:600;margin-bottom:6px}
+.step p{font-size:12.5px;color:var(--dim);line-height:1.85}
+
+/* ─── 表 ─── */
+.tbl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
+th{font:10px/1.4 var(--mono);letter-spacing:.14em;color:var(--dim2);font-weight:400;text-align:right;
+  padding:0 8px 10px;border-bottom:1px solid var(--ink);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:11px 8px;text-align:right;border-bottom:1px solid var(--rule2);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.n{font-family:var(--mono)}
+tr.now td{color:var(--verm);font-weight:600}
+caption{caption-side:bottom;text-align:left;font:10.5px/1.8 var(--mono);color:var(--dim2);padding-top:10px;white-space:normal}
+
+.note{margin-top:18px;font-size:12.5px;color:var(--dim);line-height:1.95;border-left:2px solid var(--rule);padding-left:16px}
+.note b{color:var(--ink2)}
+.note p+p{margin-top:12px}
+
+/* ─── 工具条 ─── */
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)}
+.btn{font:11px/1 var(--mono);letter-spacing:.1em;padding:9px 15px;cursor:pointer;background:transparent;
+  color:var(--ink2);border:1px solid var(--rule);transition:.2s;white-space:nowrap}
+.btn:hover{border-color:var(--verm);color:var(--verm)}
+.btn.solid{background:var(--verm);border-color:var(--verm);color:#fff}
+.btn.solid:hover{background:#8f2e17;border-color:#8f2e17;color:#fff}
+
+.toast{position:fixed;left:50%;bottom:32px;transform:translate(-50%,14px);z-index:150;
+  background:var(--ink);color:#FAF7F1;font:11px/1 var(--mono);letter-spacing:.06em;
+  padding:11px 20px;opacity:0;pointer-events:none;transition:.28s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+.colophon{margin-top:42px;padding-top:16px;border-top:2px solid var(--ink);font:11px/1.9 var(--mono);color:var(--dim2);
+  display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.fade{animation:up .8s cubic-bezier(.22,.61,.36,1)}
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.d2{animation-delay:.1s}.d3{animation-delay:.2s}
+::selection{background:var(--verm);color:#fff}
+:focus-visible{outline:2px solid var(--indigo);outline-offset:3px}
+
+/* ══════════ 质感与动效（克制：一页只动几次） ══════════ */
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.progress{position:fixed;top:0;left:0;right:0;height:2px;z-index:60;background:transparent}
+.progress i{display:block;height:100%;width:0;background:var(--verm);transition:width .1s linear}
+.stamp{transform:rotate(-2.5deg);animation:seal-press .5s cubic-bezier(.34,1.42,.5,1) .9s both}
+@keyframes seal-press{from{transform:rotate(-11deg) scale(1.55);opacity:0}to{transform:rotate(-2.5deg) scale(1);opacity:1}}
+.sec-h,.kpis,.judge,.chartbox,.note,.vpp,.steps{transition:transform .5s cubic-bezier(.22,.61,.36,1)}
+
+/* 开屏 */
+#splash{position:fixed;inset:0;z-index:120;background:var(--paper);
+  display:grid;place-items:center;pointer-events:none;
+  animation:paper-lift .85s cubic-bezier(.76,0,.24,1) 2.0s forwards}
+.sp-page{width:min(520px,84vw);text-align:center}
+.sp-rule{height:2px;background:var(--ink);width:0;margin:0 auto;animation:rule-grow .8s cubic-bezier(.22,.61,.36,1) .05s forwards}
+.sp-rule.b{height:1px;background:var(--rule);margin-top:18px;animation-delay:.92s}
+.sp-kicker{font:10.5px/1 var(--mono);letter-spacing:.34em;color:var(--verm);margin:18px 0 14px;opacity:0;
+  animation:sp-fade .6s ease .42s forwards}
+.sp-title{font-family:var(--serif);font-size:clamp(28px,5vw,46px);font-weight:700;letter-spacing:.26em;
+  text-indent:.26em;line-height:1.3;opacity:0;animation:sp-fade .7s ease .58s forwards}
+.sp-seal{display:inline-block;margin-top:20px;font-family:var(--serif);font-size:19px;font-weight:700;
+  color:var(--verm);border:2px solid var(--verm);padding:5px 13px;letter-spacing:.14em;
+  transform:rotate(-9deg) scale(2.2);opacity:0;animation:seal-press .46s cubic-bezier(.34,1.42,.5,1) 1.24s forwards}
+@keyframes sp-fade{to{opacity:1}}
+@keyframes rule-grow{to{width:100%}}
+@keyframes paper-lift{to{transform:translateY(-101%)}}
+
+@media(prefers-reduced-motion:reduce){
+  #splash{display:none}
+  body::before{display:none}
+  .stamp{transform:rotate(-2.5deg);opacity:1;animation:none}
+  .fade{animation:none}
+  *{transition-duration:.01ms !important}
+}
+
+/* 打印 */
+@media print{
+  @page{margin:14mm}
+  #splash,.progress,.toast,.tools,input[type=range],body::before{display:none !important}
+  body{background:#fff !important;color:#111;padding:0}
+  .chartbox,.vpp{background:#fff !important;border-color:#ccc !important}
+  section{page-break-inside:avoid}
+  table{min-width:0;font-size:11px}
+  .note,.step p{color:#333}
+}
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main">跳到主内容</a>
+
+<div id="splash" aria-hidden="true">
+  <div class="sp-page">
+    <div class="sp-rule"></div>
+    <div class="sp-kicker">DEMAND RESPONSE · 第 02 期</div>
+    <div class="sp-title">宿舍楼与电网</div>
+    <div class="sp-seal">已响应</div>
+    <div class="sp-rule b"></div>
+  </div>
+</div>
+<div class="progress" aria-hidden="true"><i id="pg"></i></div>
+
+<div class="wrap">
+
+  <header class="fade">
+    <div class="mast">
+      <div>
+        <div class="kicker">Demand Response</div>
+        <h1>一栋宿舍楼<br>能当虚拟电厂吗</h1>
+      </div>
+      <div class="slug">
+        错峰削峰 · 需求响应测算<br>
+        第 02 期 / 校园负荷
+      </div>
+    </div>
+    <p class="stand">
+      虚拟电厂听起来是电网的事，其实源头就在我们头顶那台空调。把宿舍楼里可以"晚开一会儿"的负荷拢起来，能顶掉多大一座调峰机组？这笔账可以直接算。
+    </p>
+  </header>
+
+  <main id="main">
+
+  <!-- 01 -->
+  <section class="fade d2" id="s1">
+    <div class="sec-h"><span class="no">01</span><h2>先把楼里的负荷摸清</h2><span class="aside">按一栋楼估，再乘楼栋数</span></div>
+    <div class="cols">
+      <div>
+        <div class="glabel">规模</div>
+        <div class="row"><label for="bld">参与楼栋数</label><input type="number" id="bld" value="30" min="1" max="500" step="1"><span class="u">栋</span></div>
+        <input type="range" id="bld_r" min="1" max="500" step="1" value="30" aria-label="参与楼栋数，滑杆">
+        <div class="row"><label for="cnt">每栋空调台数</label><input type="number" id="cnt" value="120" min="1" max="600" step="10"><span class="u">台</span></div>
+        <input type="range" id="cnt_r" min="1" max="600" step="10" value="120" aria-label="每栋空调台数，滑杆">
+        <div class="row"><label for="kw">单台功率</label><input type="number" id="kw" value="1.2" min="0.3" max="5" step="0.1"><span class="u">kW</span></div>
+        <input type="range" id="kw_r" min="0.3" max="5" step="0.1" value="1.2" aria-label="单台功率，滑杆">
+      </div>
+      <div>
+        <div class="glabel">可调性与补偿</div>
+        <div class="row"><label for="ratio">可参与调节的比例</label><input type="number" id="ratio" value="35" min="0" max="90" step="5"><span class="u">%</span></div>
+        <input type="range" id="ratio_r" min="0" max="90" step="1" value="35" aria-label="可参与调节的比例，滑杆">
+        <div class="row"><label for="dur">单次错峰时长</label><input type="number" id="dur" value="1" min="0.25" max="4" step="0.25"><span class="u">h</span></div>
+        <input type="range" id="dur_r" min="0.25" max="4" step="0.25" value="1" aria-label="单次错峰时长，滑杆">
+        <div class="row"><label for="price">需求响应补偿</label><input type="number" id="price" value="0.8" min="0.1" max="5" step="0.1"><span class="u">元/kWh</span></div>
+        <input type="range" id="price_r" min="0.1" max="5" step="0.1" value="0.8" aria-label="需求响应补偿，滑杆">
+        <div class="row"><label for="times">每年响应次数</label><input type="number" id="times" value="40" min="1" max="200" step="5"><span class="u">次</span></div>
+        <input type="range" id="times_r" min="1" max="200" step="1" value="40" aria-label="每年响应次数，滑杆">
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section class="fade d2" id="s2">
+    <div class="sec-h"><span class="no">02</span><h2>拢起来是多少</h2><span class="aside">这就是"虚拟电厂"的容量</span></div>
+    <div class="kpis" aria-live="polite">
+      <div class="kpi"><div class="k">可削峰功率</div><div class="v" id="k_mw">—</div><div class="s" id="k_mw_s">—</div></div>
+      <div class="kpi"><div class="k">单次响应电量</div><div class="v" id="k_kwh">—</div><div class="s" id="k_kwh_s">—</div></div>
+      <div class="kpi"><div class="k">一年响应收益</div><div class="v" id="k_year">—</div><div class="s" id="k_year_s">—</div></div>
+    </div>
+
+    <div class="judge">
+      <div class="stamp" id="stamp">—</div>
+      <div class="why" id="why">—</div>
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section class="fade d3" id="s3">
+    <div class="sec-h"><span class="no">03</span><h2>晚高峰被削掉的那一块</h2><span class="aside">典型日 24 小时 · 悬停读数</span></div>
+    <div class="chartbox" id="cbox">
+      <div class="legend">
+        <span><i style="background:#BFD3E4"></i>原始校园负荷</span>
+        <span><i style="background:#B23A1E"></i>响应后负荷</span>
+        <span style="margin-left:auto;color:var(--dim2)">阴影为削掉的电量</span>
+      </div>
+      <svg id="chart" viewBox="0 0 900 260" preserveAspectRatio="none" role="img" aria-label="削峰前后的校园负荷曲线"></svg>
+      <div class="tip" id="tip"></div>
+    </div>
+
+    <div class="note">
+      <b>为什么只削晚高峰</b>：空调负荷与气温、在楼人数强相关，晚 8 点前后是校园用电的最高点，也是电网调峰压力最大的时段。把这一步的空调提前半小时预冷、或者短暂停机，室内温度变化其实很小——这就是需求响应里最便宜的那部分资源。
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section class="fade d3" id="s4">
+    <div class="sec-h"><span class="no">04</span><h2>散着的空调怎么拢成一座机组</h2><span class="aside">虚拟电厂的物理链条</span></div>
+    <div class="vpp">
+      <svg id="vppsvg" viewBox="0 0 900 250" role="img" aria-label="从宿舍空调群到聚合商再到电网的示意图"></svg>
+      <div class="vpp-cap">示意图：虚线为通信与计量通道，实线为电气连接。聚合商并不拥有这些空调，只是替它们"报到"。</div>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="n">STEP 01</div>
+        <h3>末端：可调的那一块</h3>
+        <p>每台空调 1.2 kW 看着微不足道，但只有三类负荷能算进可调资源：<b>热惯性负荷</b>（空调、热水器，断半小时室温不变）、<b>可延时负荷</b>（洗衣机、充电桩）、<b>自备电源</b>。宿舍楼的绝大多数可调量来自第一类。</p>
+      </div>
+      <div class="step">
+        <div class="n">STEP 02</div>
+        <h3>聚合：把 100 台当成 1 台</h3>
+        <p>单台空调不能单独参与市场，门槛是<b>兆瓦级</b>。聚合商通过智能插座 / 楼宇控制器把它们打包成一个可控整体，对外承诺"晚 20 点起降 1 MW、持续 1 小时"，对内再拆分到每台空调的启停。</p>
+      </div>
+      <div class="step">
+        <div class="n">STEP 03</div>
+        <h3>交付：调度看得见的只有数字</h3>
+        <p>响应时段内电网只看两点：<b>基线</b>（不响应时会用多少）与实际负荷之差，并由计量点核验。所以"削峰"必须可测量、可追溯——这也是为什么这一页的所有结果都能手算复核。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 -->
+  <section class="fade d3" id="s5">
+    <div class="sec-h"><span class="no">05</span><h2>把可调比例扫一遍：容量是线性的，成本不是</h2><span class="aside">5% → 85%</span></div>
+    <div class="chartbox" id="sbox">
+      <div class="legend">
+        <span><i style="background:#1F3A5F"></i>可削峰功率（MW）</span>
+        <span><i style="background:#B23A1E"></i>当前取值</span>
+        <span><i style="background:rgba(74,98,72,.18)"></i>经验可达区间</span>
+        <span style="margin-left:auto;color:var(--dim2)">容量随比例线性增长，成本不是</span>
+      </div>
+      <svg id="sweep" viewBox="0 0 900 240" preserveAspectRatio="none" role="img" aria-label="可调比例与削峰功率、年收益的敏感性曲线"></svg>
+      <div class="tip" id="stip"></div>
+    </div>
+    <div class="note" id="marg">
+      <b>边际收益</b>：把可调比例从 <span id="m_now">35</span>% 再提高 5 个百分点，可削峰功率增加 <b id="m_mw">—</b>、年收益增加 <b id="m_money">—</b>。这条曲线本身是线性的——因为容量就是四参数连乘；真正非线性的是<b>成本与可行性</b>：可调比例越高，需要改造的末端越多、用户不适感越强，到某个点之后每多一个百分点都要付更高的改造费。
+    </div>
+  </section>
+
+  <!-- 06 -->
+  <section class="fade d3" id="s6">
+    <div class="sec-h"><span class="no">06</span><h2>不同参与规模，值不值</h2><span class="aside">同一套末端参数</span></div>
+    <div class="tbl-scroll">
+      <table>
+        <caption>等效替代储能按 1000 元/kWh 计（若不用需求响应、而想靠电池拿到同样的削峰能力，大致要付这笔钱）。人均收益按每栋 800 人估。当前规模那行以朱色标出。</caption>
+        <thead><tr><th>参与规模</th><th>可削峰</th><th>单次电量</th><th>年收益</th><th>等效替代储能投资</th><th>人均年收益</th></tr></thead>
+        <tbody id="cmp"></tbody>
+      </table>
+    </div>
+    <div class="note">
+      <p><b>钱为什么不多</b>：按国内多数省份的需求响应补偿标准（0.5–1.5 元/kWh），一栋楼的收益摊到每个学生一年只有几块钱。所以虚拟电厂对居民和小用户的意义不在"赚钱"，而在<b>系统侧少建调峰机组</b>——把它换算成容量，才看得清价值。</p>
+      <p><b>真正卡住规模的不是技术</b>：是"谁去谈、谁去装、谁来分账"。这也是为什么校园反而是最好的试验田——楼栋集中、产权单一、有人管电。</p>
+    </div>
+  </section>
+
+  <!-- 07 -->
+  <section class="fade d3" id="s7">
+    <div class="sec-h"><span class="no">07</span><h2>结论</h2></div>
+    <div class="note" id="concl" style="border-left-width:2px;border-left-color:var(--verm);font-size:14px;color:var(--ink2)">
+      —
+    </div>
+    <div class="tools">
+      <button class="btn solid" type="button" id="btnCsv">导出测算 CSV</button>
+      <button class="btn" type="button" id="btnCopy">复制结论</button>
+      <button class="btn" type="button" id="btnLink">复制配置链接</button>
+    </div>
+  </section>
+
+  </main>
+
+  <div class="colophon">
+    <span>可削峰功率 = 楼栋 × 台数 × 单台功率 × 可调比例</span>
+    <span>全部在本地计算，不上传任何数据</span>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const FIELDS = ['bld','cnt','kw','ratio','dur','price','times'];
+const LIMIT = { bld:[1,500], cnt:[1,600], kw:[0.3,5], ratio:[0,90], dur:[0.25,4], price:[0.1,5], times:[1,200] };
+const clamp = (v,a,b) => Math.min(Math.max(v,a),b);
+const lastValid = {};
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let animateChart = !REDUCE;
+
+function readCfg(){
+  const c = {};
+  FIELDS.forEach(k => {
+    const [lo,hi] = LIMIT[k];
+    const raw = parseFloat($(k).value);
+    if (isFinite(raw)){ c[k] = clamp(raw,lo,hi); lastValid[k] = c[k]; }
+    else c[k] = lastValid[k] !== undefined ? lastValid[k] : clamp(parseFloat($(k).defaultValue),lo,hi);
+  });
+  return c;
+}
+function setField(id, v){ $(id).value = v; const r = $(id+'_r'); if (r) r.value = v; }
+const fmt = (v,d=0) => Number(v).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+/* ─── 校园负荷曲线：早 8 点、晚 20 点双峰 ─── */
+function loadCurve(peak){
+  return h => peak * (0.42 + 0.22*Math.exp(-Math.pow((h-8)/1.7,2)) + 0.36*Math.exp(-Math.pow((h-20)/1.9,2)));
+}
+
+/* ─── 核心测算 ─── */
+function calc(c){
+  const totalKw = c.bld * c.cnt * c.kw;
+  const shedKw  = totalKw * c.ratio/100;
+  const kwh     = shedKw * c.dur;
+  const perTime = kwh * c.price;
+  const year    = perTime * c.times;
+  const peakKw  = totalKw * 1.15;
+  return { totalKw, shedKw, kwh, perTime, year, peakKw,
+           mw: shedKw/1000, people: c.bld*800 };
+}
+
+/* ─── 图 1：削峰前后 ─── */
+let CHART = null;
+function drawChart(peakKw, shedKw){
+  const W=900, H=260, pl=52, pr=16, pt=14, pb=30;
+  const iw=W-pl-pr, ih=H-pt-pb;
+  const f = loadCurve(peakKw);
+  const before = Array.from({length:24},(_,h)=>f(h));
+  const maxV = Math.max(...before)*1.12;
+  const X = h => pl + iw*(h/23);
+  const Y = v => pt + ih*(1 - v/maxV);
+  const after = before.map((v,h)=> (h>=19 && h<=21) ? Math.max(v - shedKw, 0) : v);
+
+  let g='';
+  for (let i=0;i<=4;i++){
+    const v = maxV*i/4, y=Y(v);
+    g += `<line x1="${pl}" y1="${y}" x2="${W-pr}" y2="${y}" stroke="#EBE4D6" stroke-width="1"/>`;
+    g += `<text class="axis" x="${pl-8}" y="${y+3}" text-anchor="end">${Math.round(v)}</text>`;
+  }
+  let area = `M ${X(19)},${Y(before[19])} `;
+  for (let h=19;h<=21;h++) area += `L ${X(h)},${Y(before[h])} `;
+  for (let h=21;h>=19;h--) area += `L ${X(h)},${Y(after[h])} `;
+  area += 'Z';
+  g += `<path d="${area}" fill="rgba(178,58,30,.14)"/>`;
+
+  const poly = arr => arr.map((v,h)=>`${X(h)},${Y(v)}`).join(' ');
+  g += `<polyline points="${poly(before)}" fill="none" stroke="#A9C3D9" stroke-width="2"/>`;
+  g += `<polyline points="${poly(after)}" fill="none" stroke="#B23A1E" stroke-width="2"/>`;
+  for (let h=0;h<24;h+=4) g += `<text class="axis" x="${X(h)}" y="${H-10}" text-anchor="middle">${h}时</text>`;
+  g += `<line x1="${pl}" y1="${Y(0)}" x2="${W-pr}" y2="${Y(0)}" stroke="#DED6C6" stroke-width="1"/>`;
+  g += `<line class="tipline" id="tl" x1="${pl}" y1="${pt}" x2="${pl}" y2="${Y(0)}"/>`;
+  $('chart').innerHTML = g;
+  CHART = { pl, iw, W, before, after, maxV, Y };
+
+  if (animateChart){
+    animateChart = false;
+    const svg = $('chart');
+    svg.querySelectorAll('polyline').forEach((pl2, i) => {
+      const len = pl2.getTotalLength ? pl2.getTotalLength() : 2000;
+      pl2.style.strokeDasharray = len;
+      pl2.style.strokeDashoffset = len;
+      pl2.style.transition = 'stroke-dashoffset 1.1s cubic-bezier(.22,.61,.36,1) ' + (0.15 + i*0.18) + 's';
+      requestAnimationFrame(() => { pl2.style.strokeDashoffset = 0; });
+    });
+    const ar = svg.querySelector('path');
+    if (ar){ ar.style.opacity = 0; ar.style.transition = 'opacity .8s ease 1s';
+             requestAnimationFrame(() => { ar.style.opacity = 1; }); }
+  }
+}
+
+/* ─── 图 2：聚合示意 ─── */
+function drawVpp(c, r){
+  const svg = $('vppsvg');
+  const ink = '#17150F', verm = '#B23A1E', indigo = '#1F3A5F', moss = '#4A6248', dim = '#A09889';
+  let s = '';
+
+  /* 楼栋：底边对齐 base，高度随序递增 */
+  const bx = [40, 128, 216], base = 138;
+  bx.forEach((x,i) => {
+    const h = 82 + i*8;
+    const top = base - h;
+    s += `<rect x="${x}" y="${top}" width="62" height="${h}" fill="#fff" stroke="${indigo}" stroke-width="1.2"/>`;
+    const rows = Math.floor((h-14)/22);
+    for (let k=0;k<rows;k++){
+      for (let j=0;j<2;j++){
+        const wx = x + 10 + j*26, wy = top + 10 + k*22;
+        const on = !(i===1 && k===1);
+        s += `<rect x="${wx}" y="${wy}" width="16" height="12"
+               fill="${on ? (i===1 && k===0 ? '#F1E2DA' : '#EDE9E0') : '#fff'}" stroke="${dim}" stroke-width=".7"/>`;
+      }
+    }
+    s += `<text x="${x+31}" y="${base+16}" text-anchor="middle" style="font:9px ui-monospace;fill:${dim}">${c.cnt} 台</text>`;
+  });
+  s += `<text x="158" y="${base-110}" text-anchor="middle" style="font:10px ui-monospace;fill:${dim}">宿舍楼 × ${c.bld}</text>`;
+
+  /* 通信虚线 → 聚合节点 */
+  const nx = 424, ny = 96, nr = 50;
+  bx.forEach(x => {
+    s += `<path d="M ${x+62} ${base-44} C ${x+120} ${base-44}, ${nx-nr-46} ${ny}, ${nx-nr} ${ny}"
+            fill="none" stroke="${verm}" stroke-width="1" stroke-dasharray="3 3" opacity=".55"/>`;
+  });
+
+  /* 聚合节点 */
+  s += `<circle cx="${nx}" cy="${ny}" r="${nr}" fill="#fff" stroke="${verm}" stroke-width="1.4"/>`;
+  s += `<circle cx="${nx}" cy="${ny}" r="${nr-9}" fill="none" stroke="${verm}" stroke-width=".7" stroke-dasharray="2 3" opacity=".6"/>`;
+  s += `<text x="${nx}" y="${ny-8}" text-anchor="middle" style="font:10px ui-monospace;fill:${verm}">聚合商</text>`;
+  s += `<text x="${nx}" y="${ny+10}" text-anchor="middle" style="font:13px serif;fill:${ink};font-weight:700">${r.mw.toFixed(2)} MW</text>`;
+  s += `<text x="${nx}" y="${ny+26}" text-anchor="middle" style="font:9px ui-monospace;fill:${dim}">虚拟电厂</text>`;
+
+  /* 电气实线 → 电网 */
+  const gx = 706;
+  s += `<path d="M ${nx+nr} ${ny} L ${gx-26} ${ny}" fill="none" stroke="${moss}" stroke-width="1.6"/>`;
+  s += `<polygon points="${gx-26},${ny-4} ${gx-17},${ny} ${gx-26},${ny+4}" fill="${moss}"/>`;
+  s += `<path d="M ${gx} 38 L ${gx} 154 M ${gx-34} 62 L ${gx+34} 62 M ${gx-26} 86 L ${gx+26} 86
+          M ${gx-34} 62 L ${gx-46} 52 M ${gx+34} 62 L ${gx+46} 52
+          M ${gx-26} 86 L ${gx-34} 78 M ${gx+26} 86 L ${gx+34} 78"
+        fill="none" stroke="${ink}" stroke-width="1.2"/>`;
+  s += `<text x="${gx}" y="${168}" text-anchor="middle" style="font:10px ui-monospace;fill:${dim}">电网调度</text>`;
+
+  /* 底部标尺：可削峰相对于 2 MW 的比例 */
+  const barY = 204, barX = 40, barW = 320;
+  const frac = clamp(r.mw/2, 0, 1);
+  s += `<line x1="${barX}" y1="${barY}" x2="${barX+barW}" y2="${barY}" stroke="${dim}" stroke-width="1"/>`;
+  s += `<line x1="${barX}" y1="${barY}" x2="${barX+barW*frac}" y2="${barY}" stroke="${verm}" stroke-width="3"/>`;
+  s += `<text x="${barX}" y="${barY-9}" style="font:9px ui-monospace;fill:${dim}">0</text>`;
+  s += `<text x="${barX+barW}" y="${barY-9}" text-anchor="end" style="font:9px ui-monospace;fill:${dim}">2 MW 调峰机组</text>`;
+  s += `<text x="${barX}" y="${barY+15}" style="font:9.5px ui-monospace;fill:${verm}">当前占满刻度的 ${(frac*100).toFixed(0)}%</text>`;
+  svg.innerHTML = s;
+}
+
+/* ─── 图 3：可调比例敏感性 ─── */
+let SWEEP = null;
+function drawSweep(c){
+  const W=900, H=240, pl=56, pr=20, pt=18, pb=30;
+  const iw=W-pl-pr, ih=H-pt-pb;
+  const pts = [];
+  for (let p=5; p<=85; p+=5){
+    const r = calc({ ...c, ratio:p });
+    pts.push({ p, mw:r.mw, year:r.year });
+  }
+  SWEEP = { pts, c, pl, iw };
+  const maxMw = Math.max(...pts.map(d=>d.mw), 0.01)*1.12;
+  const X = p => pl + iw*((p-5)/80);
+  const Y = v => pt + ih*(1 - v/maxMw);
+  let g='';
+
+  /* 现实可达成区间的背景带（不是模型算出来的，是经验区间，明确写在图例里） */
+  const bandFrom = X(20), bandTo = X(45);
+  g += `<rect x="${bandFrom}" y="${pt}" width="${bandTo-bandFrom}" height="${ih}" fill="rgba(74,98,72,.07)"/>`;
+  g += `<line x1="${bandFrom}" y1="${pt}" x2="${bandFrom}" y2="${pt+ih}" stroke="#4A6248" stroke-width=".8" stroke-dasharray="2 3" opacity=".6"/>`;
+  g += `<line x1="${bandTo}" y1="${pt}" x2="${bandTo}" y2="${pt+ih}" stroke="#4A6248" stroke-width=".8" stroke-dasharray="2 3" opacity=".6"/>`;
+  g += `<text x="${(bandFrom+bandTo)/2}" y="${pt+ih-8}" text-anchor="middle"
+         style="font:9px ui-monospace;fill:#4A6248">经验区间 20–45%</text>`;
+
+  for (let i=0;i<=4;i++){
+    const v = maxMw*i/4, y=Y(v);
+    g += `<line x1="${pl}" y1="${y}" x2="${W-pr}" y2="${y}" stroke="#EBE4D6" stroke-width="1"/>`;
+    g += `<text class="axis" x="${pl-8}" y="${y+3}" text-anchor="end">${v.toFixed(1)}</text>`;
+  }
+  for (let p=5;p<=85;p+=10)
+    g += `<text class="axis" x="${X(p)}" y="${H-10}" text-anchor="middle">${p}%</text>`;
+
+  g += `<polyline points="${pts.map(d=>`${X(d.p)},${Y(d.mw)}`).join(' ')}" fill="none" stroke="#1F3A5F" stroke-width="2"/>`;
+  /* 当前点 + 参考线 */
+  const cur = pts.reduce((a,b)=> Math.abs(b.p-c.ratio) < Math.abs(a.p-c.ratio) ? b : a);
+  g += `<line x1="${X(cur.p)}" y1="${pt}" x2="${X(cur.p)}" y2="${pt+ih}" stroke="#B23A1E" stroke-width="1" opacity=".5"/>`;
+  g += `<circle cx="${X(cur.p)}" cy="${Y(cur.mw)}" r="4" fill="#B23A1E"/>`;
+  g += `<text x="${X(cur.p)}" y="${pt-6}" text-anchor="middle" style="font:9.5px ui-monospace;fill:#B23A1E">当前 ${cur.p}%</text>`;
+  /* 末端标注 */
+  const lastP = pts[pts.length-1];
+  g += `<text x="${X(lastP.p)-6}" y="${Y(lastP.mw)-8}" text-anchor="end"
+         style="font:9.5px ui-monospace;fill:#1F3A5F">85% → ${lastP.mw.toFixed(2)} MW</text>`;
+  $('sweep').innerHTML = g;
+}
+
+/* ─── 主流程 ─── */
+let last = null;
+function compute(){
+  const c = readCfg();
+  const r = calc(c);
+  last = { c, r };
+
+  $('k_mw').innerHTML    = r.mw.toFixed(2) + '<i>MW</i>';
+  $('k_mw_s').textContent = '空调总装机 ' + (r.totalKw/1000).toFixed(2) + ' MW 的 ' + c.ratio + '%';
+  $('k_kwh').innerHTML   = fmt(r.kwh) + '<i>kWh</i>';
+  $('k_kwh_s').textContent = '削峰 ' + r.shedKw.toFixed(0) + ' kW × ' + c.dur + ' h';
+  $('k_year').innerHTML  = fmt(r.year) + '<i>元</i>';
+  $('k_year_s').textContent = '单次约 ' + fmt(r.perTime) + ' 元 × ' + c.times + ' 次';
+
+  drawChart(r.peakKw, r.shedKw);
+  drawVpp(c, r);
+  drawSweep(c);
+
+  /* 判决 */
+  $('stamp').textContent = r.mw >= 1 ? '够一座小区的调峰' : (r.mw >= 0.3 ? '一本正经的小电厂' : '象征意义更大');
+  const perStudent = r.year / r.people;
+  let why = `把 ${c.bld} 栋楼的空调调到 ${c.ratio}% 可调，峰值能砍掉 `
+          + `<span class="u">${(r.totalKw/1000).toFixed(2)} MW 中的 ${r.mw.toFixed(2)} MW</span>，`;
+  why += r.mw >= 1
+    ? `这个量级相当于一座小型分布式电站的出力，电网在晚高峰确实可以少备一份旋转备用。`
+    : `量级不大，但思路成立：宿舍、教学楼、充电桩如果能聚合成一片，规模会成倍往上走。`;
+  why += ` 一年补贴收入 <b>${fmt(r.year)} 元</b>，摊到 ${fmt(r.people)} 位同学头上，人均约 `
+       + `<span class="u">${perStudent.toFixed(1)} 元</span>——所以别指望它赚钱，它真正的价值是把"少建机组"换成了"少开空调一小时"。`;
+  $('why').innerHTML = why;
+
+  /* 边际收益 */
+  $('m_now').textContent = c.ratio;
+  const plus = calc({ ...c, ratio: Math.min(c.ratio+5, 90) });
+  $('m_mw').textContent = (plus.mw - r.mw).toFixed(3) + ' MW';
+  $('m_money').textContent = fmt(plus.year - r.year) + ' 元';
+
+  /* 规模对比 */
+  const rows = [
+    { name:'当前规模',        cfg:c,                    cls:'now' },
+    { name:'楼栋翻倍',        cfg:{...c, bld:Math.min(c.bld*2,500)} },
+    { name:'全校 100 栋',     cfg:{...c, bld:100} },
+    { name:'全校 + 可调 60%', cfg:{...c, bld:100, ratio:Math.max(c.ratio,60)} }
+  ].map(x => ({ ...x, r: calc(x.cfg) }));
+
+  $('cmp').innerHTML = rows.map(x => {
+    /* 等效替代：想靠电池拿到同样的削峰能力，要买 kwh 那么多储能 */
+    const alt = x.r.kwh * 1000;          // 元
+    const per = x.r.year / x.r.people;
+    return `<tr class="${x.cls||''}">
+      <td>${x.name}</td>
+      <td class="n">${x.r.mw.toFixed(2)} MW</td>
+      <td class="n">${fmt(x.r.kwh)} kWh</td>
+      <td class="n">${fmt(x.r.year)} 元</td>
+      <td class="n">${(alt/10000).toFixed(0)} 万元</td>
+      <td class="n">${per.toFixed(1)} 元</td>
+    </tr>`;
+  }).join('');
+
+  /* 结论 */
+  const mid = rows[1].r, all = rows[2].r, all60 = rows[3].r;
+  let txt = `当前参数下，这 ${c.bld} 栋楼能凑出 <b>${r.mw.toFixed(2)} MW</b> 的可削峰容量，`
+          + `单次响应 <b>${fmt(r.kwh)} kWh</b>，全年 <b>${fmt(r.year)} 元</b>补偿——`
+          + `人均 ${perStudent.toFixed(1)} 元，算不上收入，但换算成系统侧容量就很不一样了。`;
+  txt += ` 楼栋翻倍能到 <b>${mid.mw.toFixed(2)} MW</b>，全校 100 栋是 <b>${all.mw.toFixed(2)} MW</b>；`
+       + `若同时把可调比例提高，全校能到 <b>${all60.mw.toFixed(2)} MW</b>——`
+       + `想靠电池拿到同样的削峰能力，得先花 <b>${(all60.kwh*1000/10000).toFixed(0)} 万元</b> 买储能，`
+       + `而这里只是让空调晚开一小时。`;
+  txt += ` 注意：<b>${r.mw < 1 ? '单个校园的绝对量仍然很小' : '这个量级已经能被调度看见'}</b>，`
+       + `真正的门槛不在控制技术，而在<b>基线怎么认、补贴怎么分、谁来兜底</b>——这一页能算清的只是容量与账，剩下的靠机制。`;
+  $('concl').innerHTML = txt;
+  return last;
+}
+
+/* ─── 悬浮读数（图1） ─── */
+function bindTip(boxId, tipId, svgId, kind){
+  const box = $(boxId), tip = $(tipId), svg = $(svgId);
+  function show(e){
+    const r = svg.getBoundingClientRect();
+    const px = (e.clientX - r.left)/r.width*900;
+    if (kind === 'hour'){
+      const c = CHART; if (!c) return;
+      const h = clamp(Math.round((px-c.pl)/c.iw*23), 0, 23);
+      const b = c.before[h], a = c.after[h];
+      tip.innerHTML = `${h}:00 — ${h+1}:00<br>原负荷 ${b.toFixed(0)} kW · 响应后 ${a.toFixed(0)} kW`
+        + (b-a > 1 ? `<br>削掉 ${(b-a).toFixed(0)} kW` : '');
+      const x = c.pl + c.iw*(h/23);
+      const tl = svg.querySelector('.tipline');
+      if (tl){ tl.setAttribute('x1', x); tl.setAttribute('x2', x); tl.classList.add('on'); }
+      tip.style.left = Math.min(Math.max(x/900*100, 10), 90) + '%';
+    } else {
+      const s = SWEEP; if (!s) return;
+      const p = clamp(Math.round((5 + (px - s.pl)/s.iw*80)/5)*5, 5, 85);
+      const d = s.pts.find(x=>x.p===p); if (!d) return;
+      const per = d.year / (SWEEP.c.bld*800);
+      tip.innerHTML = `可调 ${p}%<br>${d.mw.toFixed(2)} MW · ${fmt(d.year)} 元/年<br>人均 ${per.toFixed(1)} 元`;
+      tip.style.left = Math.min(Math.max((s.pl + s.iw*((p-5)/80))/900*100, 10), 90) + '%';
+    }
+    tip.style.top = '30px';
+    tip.classList.add('on');
+  }
+  function hide(){
+    tip.classList.remove('on');
+    const tl = svg.querySelector('.tipline'); if (tl) tl.classList.remove('on');
+  }
+  box.addEventListener('pointermove', show);
+  box.addEventListener('pointerdown', show);
+  box.addEventListener('pointerleave', hide);
+  box.addEventListener('pointercancel', hide);
+}
+bindTip('cbox','tip','chart','hour');
+bindTip('sbox','stip','sweep','ratio');
+
+/* ─── 表单联动 ─── */
+FIELDS.forEach(k => {
+  $(k).addEventListener('input', () => {
+    const r = $(k+'_r'); if (r) r.value = $(k).value;
+    compute();
+  });
+  const r = $(k+'_r');
+  if (r) r.addEventListener('input', () => { $(k).value = r.value; compute(); });
+});
+
+/* ─── 分享 / 导出 / 复制 ─── */
+function copyText(t, msg){
+  const done = () => toast(msg);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(fb);
+  else fb();
+  function fb(){
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch(e){ toast('复制失败，请手动选取'); }
+    document.body.removeChild(ta);
+  }
+}
+function cfgHash(){ const c = readCfg(); return FIELDS.map(k=>c[k]).join(','); }
+function fromHash(){
+  const m = location.hash.match(/cfg=([\d.,\-]+)/);
+  if (!m) return false;
+  const arr = m[1].split(',').map(Number);
+  if (arr.length !== FIELDS.length || arr.some(v=>!isFinite(v))) return false;
+  FIELDS.forEach((k,i) => setField(k, clamp(arr[i], LIMIT[k][0], LIMIT[k][1])));
+  return true;
+}
+$('btnLink').addEventListener('click', () => {
+  const url = location.origin === 'null'
+    ? location.href.split('#')[0] + '#cfg=' + cfgHash()
+    : location.origin + location.pathname + '#cfg=' + cfgHash();
+  copyText(url, '配置链接已复制，粘贴即可复现同样的测算');
+});
+$('btnCopy').addEventListener('click', () => {
+  if (!last) return;
+  const { c, r } = last;
+  const t = `【宿舍楼虚拟电厂测算】\n`
+    + `规模：${c.bld} 栋 × ${c.cnt} 台 × ${c.kw} kW，可调 ${c.ratio}%\n`
+    + `可削峰：${r.mw.toFixed(2)} MW（总装机 ${(r.totalKw/1000).toFixed(2)} MW）\n`
+    + `单次：${fmt(r.kwh)} kWh（${c.dur} h @ ${c.price} 元/kWh）\n`
+    + `全年：${c.times} 次，${fmt(r.year)} 元，人均 ${(r.year/r.people).toFixed(1)} 元`;
+  copyText(t, '结论已复制');
+});
+$('btnCsv').addEventListener('click', () => {
+  if (!last) return;
+  const { c, r } = last;
+  const rows = [['可调比例(%)','可削峰(MW)','单次电量(kWh)','单次收益(元)','年收益(元)']];
+  for (let p=5;p<=85;p+=5){
+    const x = calc({ ...c, ratio:p });
+    rows.push([p, +x.mw.toFixed(3), Math.round(x.kwh), Math.round(x.perTime), Math.round(x.year)]);
+  }
+  const meta = [
+    ['宿舍楼虚拟电厂 · 需求响应测算'],
+    ['导出时间', new Date().toLocaleString('zh-CN')],
+    ['参与楼栋数', c.bld], ['每栋空调台数', c.cnt], ['单台功率(kW)', c.kw],
+    ['可调比例(%)', c.ratio], ['单次时长(h)', c.dur], ['补偿单价(元/kWh)', c.price], ['年响应次数', c.times],
+    ['空调总装机(MW)', +(r.totalKw/1000).toFixed(3)],
+    ['可削峰(MW)', +r.mw.toFixed(3)], ['单次电量(kWh)', Math.round(r.kwh)],
+    ['年收益(元)', Math.round(r.year)], ['人均年收益(元)', +(r.year/r.people).toFixed(2)],
+    []
+  ];
+  const csv = '\ufeff' + [...meta, ...rows].map(row =>
+    row.map(v => typeof v === 'string' && /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v).join(',')
+  ).join('\r\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '宿舍楼虚拟电厂_测算_' + new Date().toISOString().slice(0,10) + '.csv';
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  toast('CSV 已导出（含参数与 17 档敏感性）');
+});
+
+let toastTimer = null;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('on'), 2500);
+}
+
+/* ─── 滚动进度 + 进入动效 ─── */
+(function(){
+  const pg = $('pg');
+  const onScroll = () => {
+    const h = document.documentElement;
+    const max = h.scrollHeight - h.clientHeight;
+    pg.style.width = (max>0 ? (h.scrollTop/max*100) : 0) + '%';
+  };
+  addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+})();
+
+function sweepNumbers(){
+  document.querySelectorAll('.kpi .v').forEach(el => {
+    const unitEl = el.querySelector('i');
+    const unit = unitEl ? unitEl.outerHTML : '';
+    const raw = el.textContent.replace(unitEl ? unitEl.textContent : '', '').replace(/[^\d.]/g,'');
+    const target = parseFloat(raw);
+    if (!isFinite(target) || target === 0) return;
+    const dec = (raw.split('.')[1] || '').length;
+    const dur = 880, t0 = performance.now();
+    function step(now){
+      const p = Math.min((now-t0)/dur,1);
+      const e = 1-Math.pow(1-p,3);
+      el.innerHTML = (dec>0 ? (target*e).toFixed(dec) : Math.round(target*e).toLocaleString()) + unit;
+      if (p<1) requestAnimationFrame(step);
+      else el.innerHTML = (dec>0 ? target.toFixed(dec) : Math.round(target).toLocaleString()) + unit;
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+/* ─── 启动 ─── */
+fromHash();
+compute();
+if (!REDUCE) setTimeout(sweepNumbers, 260);
+setTimeout(() => { const s = $('splash'); if (s) s.remove(); }, 2950);
+</script>
+</body>
+</html>

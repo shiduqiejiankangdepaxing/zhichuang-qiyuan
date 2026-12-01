@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>唐吉doro · 智创启元 AI Agent 创作大赛 · 双赛道作品</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230A0908'/%3E%3Cpath d='M16 5v9M16 18l-6 9M16 18l6 9' stroke='%23E3A857' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23E3A857'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#08080A; --ink2:#111114; --line:rgba(255,255,255,.10);
+  --gold:#E8B063; --gold2:#F4C98B; --sky:#82B4D6; --green:#8FBE9A; --violet:#A98BC9;
+  --text:#EDE8DE; --dim:#9A9384; --dim2:#66605A;
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC",SimSun,serif;
+  --sans:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  --mono:ui-monospace,Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--ink)}
+body{color:var(--text);font-family:var(--sans);line-height:1.7;min-height:100vh;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+  background:
+    radial-gradient(70% 50% at 80% 0%, rgba(232,176,99,.10), transparent 60%),
+    radial-gradient(60% 50% at 10% 90%, rgba(130,180,214,.07), transparent 62%),
+    var(--ink);}
+.wrap{max-width:1000px;margin:0 auto;padding:88px 26px 60px}
+.eyebrow{font:10.5px/1 var(--mono);letter-spacing:.42em;color:var(--gold);margin-bottom:26px}
+h1{font-family:var(--serif);font-size:clamp(28px,4.6vw,50px);font-weight:700;letter-spacing:.04em;line-height:1.2}
+h1 em{font-style:normal;color:var(--gold);text-shadow:0 0 40px rgba(232,176,99,.3)}
+.lede{color:var(--dim);font-size:15px;margin-top:20px;max-width:52ch;line-height:1.9}
+.meta{display:flex;gap:28px;flex-wrap:wrap;margin-top:34px;padding-top:22px;border-top:1px solid var(--line);
+  font:10.5px/1.9 var(--mono);color:var(--dim2);letter-spacing:.06em}
+.meta b{color:var(--dim);font-weight:400}
+
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);margin-top:52px}
+@media(max-width:760px){.cards{grid-template-columns:1fr}}
+.card{background:var(--ink2);padding:32px 28px 26px;position:relative;overflow:hidden;
+  text-decoration:none;color:inherit;display:flex;flex-direction:column;transition:background .25s}
+.card::before{content:"";position:absolute;left:0;top:0;width:2px;height:100%;
+  background:linear-gradient(180deg,currentColor,transparent);opacity:.6}
+.card:hover{background:#15151a}
+.card.a{color:var(--gold)} .card.b{color:var(--sky)}
+.card .tag{font:9.5px/1 var(--mono);letter-spacing:.24em;color:currentColor;margin-bottom:16px}
+.card h2{font-family:var(--serif);font-size:21px;font-weight:600;color:var(--text);
+  letter-spacing:.03em;margin-bottom:12px;line-height:1.4}
+.card p{font-size:13px;color:var(--dim);line-height:1.85;flex:1}
+.card .go{margin-top:22px;font:11px/1 var(--mono);letter-spacing:.14em;color:currentColor;
+  display:flex;align-items:center;gap:8px}
+.card .go::after{content:"→";transition:transform .25s}
+.card:hover .go::after{transform:translateX(5px)}
+.card .facts{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.06);
+  font:10px/1.8 var(--mono);color:var(--dim2)}
+
+footer{border-top:1px solid var(--line);margin-top:56px;padding-top:24px;
+  font:10.5px/1.9 var(--mono);color:var(--dim2);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+a.plain{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line)}
+a.plain:hover{color:var(--gold);border-bottom-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+::selection{background:var(--gold);color:#08080A}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">智创启元 · AI AGENT 应用创作大赛 · 第二阶段</div>
+  <h1>把能源系统里<em>看不出来的那部分</em>算出来</h1>
+  <p class="lede">
+    两条赛道，两个作品，共用一条主线：一个是<b style="color:var(--gold);font-weight:400">弃掉的电</b>，
+    一个是<b style="color:var(--sky);font-weight:400">没被用起来的负荷</b>。
+    全部是单文件网页，零依赖、不联网，打开即算。
+  </p>
+
+  <div class="meta">
+    <span><b>参赛编号</b>　101</span>
+    <span><b>队伍</b>　唐吉doro</span>
+    <span><b>队长</b>　康健慧 · 能源学院</span>
+    <span><b>赛道</b>　专业 + 生活（双赛道）</span>
+  </div>
+
+  <div class="cards">
+    <a class="card a" href="source-storage.html">
+      <div class="tag">专业相关问题攻关</div>
+      <h2>源储协同沙盘<br>风光储氢怎么配才不弃电</h2>
+      <p>把风、光、负荷压成一条 24 段典型日曲线，让电化学储能、深地长时储能、电解制氢依次消纳。改一个参数，弃电率、荷电状态与度电成本同时重算——配比不是拍出来的，是反推出来的。</p>
+      <div class="facts">24 段逐时平衡 · 两级储能 · 21×21 网格寻优</div>
+      <div class="go">打开沙盘</div>
+    </a>
+
+    <a class="card b" href="demand-response.html">
+      <div class="tag">生活实际问题解决</div>
+      <h2>宿舍楼虚拟电厂<br>一栋楼能顶多少峰</h2>
+      <p>虚拟电厂听起来是电网的事，其实源头就在我们头顶那台空调。把宿舍楼里可以"晚开一会儿"的负荷拢起来，能顶掉多大一座调峰机组？这笔账可以直接算。</p>
+      <div class="facts">可削峰容量 · 年收益 · 等效替代储能</div>
+      <div class="go">打开测算</div>
+    </a>
+  </div>
+
+  <footer>
+    <span>单文件 HTML · 零第三方依赖 · 全部在本地计算，不上传任何数据</span>
+    <span>AI 生成 + 人工校验 · <a class="plain" href="#" onclick="return false">Powered by DeepSeek Harness</a></span>
+  </footer>
+</div>
+</body>
+</html>
